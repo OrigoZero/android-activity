@@ -1051,16 +1051,22 @@ impl AndroidApp {
     ///
     /// To reduce overhead, by default only [`input::Axis::X`] and [`input::Axis::Y`] are enabled
     /// and other axis should be enabled explicitly.
+    ///
+    /// Any thread may call this, including while [`AndroidApp::poll_events`] waits for events
+    /// on another: it shares the app with the poll.
     pub fn enable_motion_axis(&self, axis: input::Axis) {
-        self.inner.write().unwrap().enable_motion_axis(axis);
+        self.inner.read().unwrap().enable_motion_axis(axis);
     }
 
     /// Disable input axis
     ///
     /// To reduce overhead, by default only [`input::Axis::X`] and [`input::Axis::Y`] are enabled
     /// and other axis should be enabled explicitly.
+    ///
+    /// Any thread may call this, including while [`AndroidApp::poll_events`] waits for events
+    /// on another: it shares the app with the poll.
     pub fn disable_motion_axis(&self, axis: input::Axis) {
-        self.inner.write().unwrap().disable_motion_axis(axis);
+        self.inner.read().unwrap().disable_motion_axis(axis);
     }
 
     /// Choose which motion events reach [`AndroidApp::input_events_iter`].
