@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AndroidApp::set_motion_event_filter()` chooses which motion events reach the app: with `GameActivity` it replaces the glue's touchscreen-only default, so a joystick, a gamepad, a touchpad or a captured pointer reaches the app.
 - game-activity: `MotionEvent::game_activity_event()` and `KeyEvent::game_activity_event()` hand a native library the `GameActivity` event struct and its size.
 
+### Changed
+
+- `AndroidApp::enable_motion_axis()` and `AndroidApp::disable_motion_axis()` share the app with `AndroidApp::poll_events()`: a call from another thread while the main loop waits for events returns at once.
+
 ## [0.6.1] - 2026-03-30
 
 ### Added
