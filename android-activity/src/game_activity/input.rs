@@ -46,6 +46,18 @@ impl<'a> MotionEvent<'a> {
         Self { ga_event }
     }
 
+    /// The `GameActivityMotionEvent` this event reads, and its size in bytes:
+    /// what a native library that takes GameActivity's own event struct (the
+    /// Game Controller Library's `Paddleboat_processGameActivityMotionInputEvent`)
+    /// is handed. Valid while the event is.
+    #[inline]
+    pub fn game_activity_event(&self) -> (*const std::ffi::c_void, usize) {
+        (
+            self.ga_event as *const GameActivityMotionEvent as *const std::ffi::c_void,
+            std::mem::size_of::<GameActivityMotionEvent>(),
+        )
+    }
+
     /// Get the source of the event.
     ///
     #[inline]
@@ -439,6 +451,18 @@ pub struct KeyEvent<'a> {
 impl<'a> KeyEvent<'a> {
     pub(crate) fn new(ga_event: &'a GameActivityKeyEvent) -> Self {
         Self { ga_event }
+    }
+
+    /// The `GameActivityKeyEvent` this event reads, and its size in bytes:
+    /// what a native library that takes GameActivity's own event struct (the
+    /// Game Controller Library's `Paddleboat_processGameActivityKeyInputEvent`)
+    /// is handed. Valid while the event is.
+    #[inline]
+    pub fn game_activity_event(&self) -> (*const std::ffi::c_void, usize) {
+        (
+            self.ga_event as *const GameActivityKeyEvent as *const std::ffi::c_void,
+            std::mem::size_of::<GameActivityKeyEvent>(),
+        )
     }
 
     /// Get the source of the event.

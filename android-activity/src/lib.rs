@@ -1063,6 +1063,27 @@ impl AndroidApp {
         self.inner.write().unwrap().disable_motion_axis(axis);
     }
 
+    /// Choose which motion events reach [`AndroidApp::input_events_iter`].
+    ///
+    /// `filter` is asked once per motion event, before the event is queued for
+    /// the app, and answers whether the app takes it. A motion event it refuses
+    /// is handed back to the system, which handles it as it handles an event no
+    /// view consumed. The filter belongs to the process: the latest one set,
+    /// through any app, decides for every app that has set one.
+    ///
+    /// With no filter set, the `GameActivity` backend passes only events from a
+    /// touchscreen source (one sharing a bit with
+    /// [`input::Source::Touchscreen`]: a touchscreen, a stylus, a mouse) and the
+    /// `NativeActivity` backend passes every event. A filter is how an app takes
+    /// a joystick's or a gamepad's axes, a touchpad, or a captured pointer.
+    ///
+    /// The `GameActivity` backend calls `filter` on the Java main thread, while
+    /// it holds the glue's lock, so the filter reads the event and nothing else
+    /// of the app.
+    pub fn set_motion_event_filter(&self, filter: fn(&input::MotionEvent<'_>) -> bool) {
+        self.inner.read().unwrap().set_motion_event_filter(filter);
+    }
+
     /// Explicitly request that the current input method's soft input area be
     /// shown to the user, if needed.
     ///

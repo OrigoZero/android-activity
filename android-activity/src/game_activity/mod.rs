@@ -174,6 +174,23 @@ impl AndroidApp {
     }
 }
 
+/// The filter [`AndroidAppInner::set_motion_event_filter`] set, which the
+/// glue asks through [`motion_event_filter`].
+static MOTION_EVENT_FILTER: RwLock<Option<fn(&MotionEvent<'_>) -> bool>> = RwLock::new(None);
+
+/// The glue's motion event filter: the event goes to the app when the filter
+/// set takes it.
+extern "C" fn motion_event_filter(event: *const ffi::GameActivityMotionEvent) -> bool {
+    let Some(filter) = *MOTION_EVENT_FILTER.read().unwrap_or_else(|e| e.into_inner()) else {
+        return true;
+    };
+    // SAFETY: the glue hands the filter the event it is about to queue, valid
+    // for the length of the call.
+    let event = MotionEvent::new(unsafe { &*event });
+    // A panic must not unwind into the glue's C.
+    catch_unwind(|| filter(&event)).unwrap_or(false)
+}
+
 // Wrapper around the raw android_app pointer that can be safely sent across threads.
 // SAFETY: The android_app pointer is managed by the GameActivity glue code and protected
 // by a Mutex. Access is synchronized and the pointer is cleared on APP_CMD_DESTROY.
@@ -788,6 +805,17 @@ impl AndroidAppInner {
     pub fn disable_motion_axis(&mut self, axis: Axis) {
         let axis: u32 = axis.into();
         unsafe { ffi::GameActivityPointerAxes_disableAxis(axis as i32) }
+    }
+
+    pub fn set_motion_event_filter(&self, filter: fn(&MotionEvent<'_>) -> bool) {
+        *MOTION_EVENT_FILTER.write().unwrap() = Some(filter);
+        self.game_activity.with_locked_app(|app| {
+            if !app.is_null() {
+                // SAFETY: the glue's `android_app`, which the held lock keeps
+                // alive, and a filter that lives as long as the process.
+                unsafe { ffi::android_app_set_motion_event_filter(app, Some(motion_event_filter)) }
+            }
+        });
     }
 
     pub fn create_waker(&self) -> AndroidAppWaker {

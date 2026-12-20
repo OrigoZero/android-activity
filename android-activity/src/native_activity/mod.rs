@@ -478,6 +478,10 @@ impl AndroidAppInner {
         // NOP - The InputQueue API doesn't let us optimize which axis values are read
     }
 
+    pub fn set_motion_event_filter(&self, filter: fn(&input::MotionEvent<'_>) -> bool) {
+        *MOTION_EVENT_FILTER.write().unwrap() = Some(filter);
+    }
+
     pub fn input_events_receiver(&self) -> InternalResult<Arc<InputReceiver>> {
         let mut guard = self.input_receiver.lock().unwrap();
 
@@ -549,6 +553,11 @@ impl From<Arc<InputReceiver>> for InputIteratorInner<'_> {
     }
 }
 
+/// The filter [`AndroidAppInner::set_motion_event_filter`] set: a motion
+/// event it refuses never reaches the app's callback.
+static MOTION_EVENT_FILTER: std::sync::RwLock<Option<fn(&input::MotionEvent<'_>) -> bool>> =
+    std::sync::RwLock::new(None);
+
 pub(crate) struct InputIteratorInner<'a> {
     // Held to maintain exclusive access to buffered input events
     receiver: Arc<InputReceiver>,
@@ -586,8 +595,17 @@ impl InputIteratorInner<'_> {
                 };
 
                 // `finish_event` needs to be called for each event otherwise
-                // the app would likely get an ANR
-                let result = std::panic::catch_unwind(AssertUnwindSafe(|| callback(&event)));
+                // the app would likely get an ANR. A motion event the app's
+                // filter refuses goes back to the system unhandled.
+                let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                    if let input::InputEvent::MotionEvent(motion) = &event {
+                        let filter = *MOTION_EVENT_FILTER.read().unwrap();
+                        if filter.is_some_and(|filter| !filter(motion)) {
+                            return InputStatus::Unhandled;
+                        }
+                    }
+                    callback(&event)
+                }));
 
                 let ndk_event = match event {
                     input::InputEvent::MotionEvent(e) => {
